@@ -14,7 +14,6 @@ const ffmpeg = require('fluent-ffmpeg');
 const HOST = "0.0.0.0";
 
 
-
 const { WebSocketServer, WebSocket } = require('ws');
 const express = require('express');
 const session = require('express-session');
@@ -91,15 +90,15 @@ webSocketServer.on('connection', (ws, req) => {
     const backgroundConversion = async (tokenid, chatid) => {
 
 
-        ffmpeg(path.join(__dirname, 'public', 'uploads', `${tokenid}.webm`))
+        ffmpeg(path.join(__dirname, 'public', 'audio', `${tokenid}.webm`))
             .noVideo()
             .audioCodec("copy")
             .format("webm")
-            .save(path.join(__dirname, 'public', 'uploads', `${tokenid}-final.webm`))
+            .save(path.join(__dirname, 'public', 'audio', `${tokenid}-final.webm`))
             .on("end", () => {
 
-                fs.unlinkSync(path.join(__dirname, 'public', 'uploads', `${tokenid}.webm`));
-                console.log(`${ws.audioChunk.tokenId} webm to ogg Conversion Done`);
+                fs.unlinkSync(path.join(__dirname, 'public', 'audio', `${tokenid}.webm`));
+                console.log(`${ws.audioChunk.tokenId} webm to webm Conversion Done`);
 
                 // console.log(ws);
 
@@ -185,7 +184,7 @@ webSocketServer.on('connection', (ws, req) => {
             if (audioStream) { audioStream.end(); audioStream = null; return; }
 
             ws.audioChunk = { tokenId: jsonObj["token"] };
-            audioStream = fs.createWriteStream(path.join(__dirname, 'public', 'uploads', `${ws.audioChunk.tokenId}.webm`));
+            audioStream = fs.createWriteStream(path.join(__dirname, 'public', 'audio', `${ws.audioChunk.tokenId}.webm`));
             console.log("audio started!!");
             return;
         }
@@ -198,7 +197,7 @@ webSocketServer.on('connection', (ws, req) => {
             // console.log()
             audioStream.end(() => {
                 // if (!audioStream) return;
-
+ audioStream = null;
 
 
                 ws.send(JSON.stringify({ chatId: jsonObj['chatId'], type: "audio", mode: "sender", token: ws.audioChunk.tokenId, time: Date.now(), status: "processing" }));
@@ -246,10 +245,10 @@ webSocketServer.on('connection', (ws, req) => {
                 console.log("audio terminated!!");
 
             });
+			
 
-
-            if (fs.existsSync(path.join(__dirname, 'public', 'uploads', `${ws.audioChunk.tokenId}.webm`))) {
-                // fs.unlinkSync(path.join(__dirname, 'public', 'uploads', `${ws.audioChunk.tokenId}.webm`));
+            if (fs.existsSync(path.join(__dirname, 'public', 'audio', `${ws.audioChunk.tokenId}.webm`))) {
+               //  fs.unlinkSync(path.join(__dirname, 'public', 'audio', `${ws.audioChunk.tokenId}.webm`));
             }
 
             return;
@@ -291,8 +290,8 @@ webSocketServer.on('connection', (ws, req) => {
                 audioStream = null;
 
                 console.log(ws.audioChunk.tokenId);
-                if (fs.existsSync(path.join(__dirname, 'public', 'uploads', `${ws.audioChunk.tokenId}.webm`))) {
-                    fs.unlinkSync(path.join(__dirname, 'public', 'uploads', `${ws.audioChunk.tokenId}.webm`));
+                if (fs.existsSync(path.join(__dirname, 'public', 'audio', `${ws.audioChunk.tokenId}.webm`))) {
+                    fs.unlinkSync(path.join(__dirname, 'public', 'audio', `${ws.audioChunk.tokenId}.webm`));
                 }
                 console.log('audio stream terminated');
 
