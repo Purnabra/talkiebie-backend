@@ -28,7 +28,9 @@ Router.get('/', async (req, res) => {
     res.status(200).json(resp.data);
 }).post("/register", uploads.none(), async (req, res) => {
 
-    const { username, email, password } = req.body;
+    const { username, email, password,displayname } = req.body;
+	
+	const usernameRegex=/^(?!.*@(?!\d{3}))(?=.*\d)[a-zA-Z][a-zA-Z0-9_@]{6,}$/;
 
     if (!username || username.trim() === '') {
         return res.status(422).json({
@@ -50,7 +52,21 @@ Router.get('/', async (req, res) => {
             message: "Password Is Required"
         });
     }
+	
+	  if (!displayname || displayname.trim() === '') {
+        return res.status(422).json({
+            status: false,
+            message: "Display Name Is Required"
+        });
+    }
 
+
+if (!usernameRegex.test(username)) {
+	   return res.status(422).json({
+            status: false,
+            message: "Invalid Username"
+        });
+}
     // continue registration here...
 
 
@@ -61,9 +77,15 @@ Router.get('/', async (req, res) => {
 
     //return res.send('ok');
     console.time("insert");
+	
+	
 
     const [rows] = await Connection.query("INSERT INTO `cs_register`(`username`,`email`,`password`) VALUES(?,?,?)", [username, email, repass]);
     console.timeEnd("insert");
+	
+
+	 
+	 await Connection.query("INSERT INTO `cs_user_profile`(`userid`,`display_name`) VALUES(?,?)",[rows.insertId,displayname])
 
     //   console.log(rows);
     await Connection.query("INSERT INTO `cs_reg_chat`(`chat_id`,`register`) VALUES(?,?)", [rows.insertId, '1']);
@@ -155,6 +177,11 @@ Router.get('/', async (req, res) => {
 
     }
 
+}).get('/checkusername/:username',async(req,res)=>{
+const {username}=req.params;
+const [rows] = await Connection.query("SELECT `id` FROM `cs_register` WHERE `username`=? ORDER BY `id` LIMIT 1", [username]);
+if(rows.length>0){return res.status(403).json({status:false,message:"Username already taken"});}
+return res.status(200).json({status:true,message:"Username available"});	
 })
 
 
@@ -164,30 +191,8 @@ const bgwroker = async (req, hash, deviceResult) => {
     const session_id = req.sessionID;
     const resp = await axios.get("https://api.ipify.org/?format=json");
     const ip = resp.data.ip;
-    /* const sql = "SELECT `id` FROM `cs_user_session` WHERE `user_id`=? AND `hash`=? ORDER BY `id` LIMIT 1";
- 
-     const [rows] = await Connection.query(sql, [login_id, hash]);
- 
- 
- 
- 
-     if (rows.length > 0) {
- 
-         await Connection.query("UPDATE `cs_user_session` SET `session_id`=?,`ip_address`=?,`is_deleted`=0,`deleted_at`=NULL WHERE `user_id`=? AND `hash`=?", [session_id, ip, login_id, hash]);
-         return;
-     }
- */
-
-
 
     await Connection.query("INSERT INTO `cs_user_session` (`user_id`,`session_id`,`ip_address`,`deviceinfo`,`hash`) VALUES(? ,?,?,?,?) ON DUPLICATE KEY UPDATE  `session_id`=?,`ip_address`=?,`is_deleted`=0,`deleted_at`=NULL ", [login_id, session_id, ip, deviceResult, hash, session_id, ip]);
-
-
-
-
-
-
-
 
     return;
 }

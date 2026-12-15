@@ -1,9 +1,11 @@
 require('dotenv').config();
 const { Router } = require('./routes/auth');
 const { apiRouter } = require('./routes/apiRoute');
+const { chatRouter } = require('./routes/chatMessage');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
+const { Connection } = require('./config/db');
 
 const fsprm = require('fs').promises;
 
@@ -77,7 +79,7 @@ webSocketServer.on('connection', (ws, req) => {
     const id = ++socketId;
     console.log("CONNECTED:", id);
 
-    console.log(WebSocket.OPEN);
+   // console.log(WebSocket.OPEN);
     ws.id = id;
     const loginid = req.session?.authorization?.user?.sub;
 
@@ -405,6 +407,8 @@ app.get('/test', (req, res) => {
 })
 
 
+
+
 app.get("/clear-all-cookies", (req, res) => {
     for (const name of Object.keys(req.cookies || {})) {
         res.clearCookie(name, {
@@ -418,6 +422,8 @@ app.get("/clear-all-cookies", (req, res) => {
     });
 });
 app.use('/api', Router);
+
+app.use('/api/chat',checkAuth,chatRouter);
 app.use('/api/user', checkAuth, apiRouter);
 app.use((err, req, res, next) => {
     if (err) {

@@ -29,239 +29,248 @@ apiRouter.get('/dashboard', (req, res) => {
 
 apiRouter.get('/chat', async (req, res) => {
   const login_id = req.session.authorization['user']['sub'];
+  
+  
+  
 
-  const [rows] = await Connection.query("SELECT `cs_register`.`id`,`cs_register`.`username`,`cs_user_profile`.`image`,`cs_user_profile`.`display_name` as displayname FROM `cs_register` LEFT JOIN `cs_user_profile` ON `cs_register`.`id`= `cs_user_profile`.`userid` WHERE `cs_register`.`id`!=? ORDER BY `cs_register`.`id` ", [login_id]);
+  const [rows] = await Connection.query("SELECT r.id,s.id as subid, r.username, p.image, p.display_name AS displayname, s.conversation FROM cs_user_subscribers s FORCE INDEX (idx_user_search_list) INNER JOIN cs_register r ON s.touserid = r.id LEFT JOIN cs_user_profile p ON p.userid = r.id WHERE s.userid = ? AND s.conversation != 'initial' UNION ALL SELECT r.id,s.id as subid, r.username, p.image, p.display_name AS displayname, s.conversation FROM cs_user_subscribers s FORCE INDEX (idx_touserid_conversation) INNER JOIN cs_register r ON s.userid = r.id LEFT JOIN cs_user_profile p ON p.userid = r.id WHERE s.touserid=? AND s.conversation != 'initial'", [login_id,login_id]);
+  
+/*explain select * from cs_user_subscribers s FORCE INDEX(idx_user_search_list) where s.userid = 3 AND s.conversation != 'initial' union ALL select * from cs_user_subscribers k FORCE INDEX(idx_touserid_conversation) where k.touserid = 3 AND k.conversation != 'initial';*/
+  
+ 
 
 
   res.status(200).json({ status: true, data: rows });
 
 
 });
+
+
 apiRouter.get('/chat/room/:id', (req, res) => {
   return res.status(200).json({ status: true, message: "this is the json file" });
 })
 
 
-const backgroundprocess=async(row,imagedelete)=>{
-//	console.log(row);
-	const oldfilename=path.join(__dirname,'../','public',row[0]['image']);
-	const oldfilebgname=path.join(__dirname,'../','public',row[0]['bgimage']);
-	//console.log(oldfilename);
-	
-	if(row[0]['image']!='' && imagedelete['profileimage']==true){
-		
-			if(fs.existsSync(oldfilename)){
-		
-		
-		await fsprom.unlink(oldfilename);
-		
-		
-	}
-		
-	}
-
-		if(row[0]['bgimage']!='' && imagedelete['bgimage']==true){
-		if(fs.existsSync(oldfilebgname)){
-		
-		
-		await fsprom.unlink(oldfilebgname);
-		
-		
-	}
-		}
-return null;
-	
-	
-	
-}
-
-apiRouter.post('/profile/save', uploads.fields([{name:'profileimage'},{name:'bgimage'}]), async (req, res) => {
-try {
-  let insertSql, updateSql;
-
-  const { username, displayname, bio, location } = req.body;
+const backgroundprocess = async (row, imagedelete) => {
 
 
+  if (row[0]['image'] != '' && imagedelete['profileimage'] == true && row[0]['image'] !== null) {
+    const oldfilename = path.join(__dirname, '../', 'public', row[0]['image']);
+    if (fs.existsSync(oldfilename)) {
 
 
+      await fsprom.unlink(oldfilename);
 
 
-  if (!displayname || displayname.trim() == '') {
-
-    return res.status(422).json({ status: false, message: "Display name is required" })
-  }
-
-
-  const userid = req.session.authorization['user']['sub'];
-
-  const [rows] = await Connection.query("SELECT `id`,`image`,`bgimage` FROM `cs_user_profile` WHERE `userid`=? ORDER BY `id` LIMIT 1", [userid] );
-
-let imagedetails={}
-let imagedelete={}
-
-
-  if (Object.keys(req.files).length>0) {
-	  
-	  const bgimaged=req.files['bgimage']?.[0] ?? null;
-	 const profileimaged=req.files['profileimage']?.[0] ?? null;
-	  
-	  	  const checkbgimaged=bgimaged?.mimetype.split('/')[0] ?? null;
-	const  checkprofileimaged=profileimaged?.mimetype.split('/')[0] ?? null;;
-	
-	
-
-	
-	  	if(checkprofileimaged==='video' || checkprofileimaged==='audio' || checkbgimaged==='video' ||  checkbgimaged==='audio'){
-			
-
-		    		
-			return res.status(403).json({status:false,message:'Audio and video files are not supported.'});
-			
-			
-		}
-		
-		
-		
-			   const  profileimageExt  =(profileimaged) ?  path.parse(profileimaged.originalname).ext ?? null : '';
-			   
-			   
-			   const  bgimageExt  = (bgimaged) ?  path.parse(bgimaged.originalname).ext ?? null : '';
-			   
-			  /* console.log(profileimageExt);
-			    console.log(bgimageExt);
-			   return res.sendStatus(200);*/
-
-    if (profileimageExt.toLowerCase() === '.gif' || profileimageExt.toLowerCase() === '.avif' || profileimageExt.toLowerCase() === '.webp' || bgimageExt.toLowerCase() === '.gif' || bgimageExt.toLowerCase() === '.avif' || bgimageExt.toLowerCase() === '.webp') {
-		
-	
-return res.status(403).json({status:false,message:'Unsupported image format. Please upload an image in a supported format. AVIF, GIF, and WebP files are not allowed.'});;
     }
-	
-	
 
-	  
+  }
 
-
-const promises=Object.values(req.files).map(async (file)=>{
-	
-
-	
-    const filename = crypto.randomBytes(16).toString('hex') + '.' + 'webp';
-
-    const profileImage = "/uploads/" + filename;
-	
-	//console.log(profileImage);
-
-    const destination = path.join(__dirname, '../', 'public', 'uploads', filename);
-	
-	const whichImage=file[0].fieldname;
-	
-	await sharp(file[0].buffer)
-.rotate()
-.resize({
-	height: (whichImage=='bgimage') ? 600 : 300,
-	width:(whichImage=='bgimage') ? 960 : 300,
-	fit:'inside',
-	withoutEnlargement: true,
-    kernel: sharp.kernel.lanczos3
-	
-})
-.webp({
-	quality:(whichImage=='bgimage') ? 98 : 90,
-	alphaQuality:100,
-	effort:6
-	
-	
-})
-.toFile(destination)
+  if (row[0]['bgimage'] != '' && imagedelete['bgimage'] == true && row[0]['image'] !== null) {
+    const oldfilebgname = path.join(__dirname, '../', 'public', row[0]['bgimage']);
+    if (fs.existsSync(oldfilebgname)) {
 
 
-imagedetails[file[0].fieldname]=profileImage;
-	
-
-	
-	
-})
+      await fsprom.unlink(oldfilebgname);
 
 
-await Promise.all(promises);
+    }
+  }
+  return null;
 
-//return res.sendStatus(200);
-	imagedelete['profileimage']=false;
-	imagedelete['bgimage']=false;
-if(imagedetails.hasOwnProperty('profileimage') && imagedetails.hasOwnProperty('bgimage')){
-	
-		
-	 insertSql = "INSERT INTO `cs_user_profile`(`userid`,`display_name`,`bio`,`location`,`image`,`bgimage`) VALUES(?,?,?,?,'" + imagedetails['profileimage'] + "','" + imagedetails['bgimage'] + "')";	
-	
 
-    updateSql = "UPDATE `cs_user_profile` SET `display_name`=?,`bio`=?,`location`=?,`image`='" + imagedetails['profileimage'] + "',`bgimage`='" + imagedetails['bgimage'] + "' WHERE `userid`=?";
-		imagedelete['profileimage']=true;
-	imagedelete['bgimage']=true;
-
-	
-	
-
-		
 
 }
-else if(imagedetails.hasOwnProperty('bgimage')){
-	 insertSql = "INSERT INTO `cs_user_profile`(`userid`,`display_name`,`bio`,`location`,`bgimage`) VALUES(?,?,?,?,'" + imagedetails['bgimage'] + "')";
 
-    updateSql = "UPDATE `cs_user_profile` SET `display_name`=?,`bio`=?,`location`=?,`bgimage`='" + imagedetails['bgimage'] + "' WHERE `userid`=?";
-	
-		imagedelete['bgimage']=true;
-	
-}
-else{
- insertSql = "INSERT INTO `cs_user_profile`(`userid`,`display_name`,`bio`,`location`,`image`) VALUES(?,?,?,?,'" + imagedetails['profileimage'] + "')";
+apiRouter.post('/profile/save', uploads.fields([{ name: 'profileimage' }, { name: 'bgimage' }]), async (req, res) => {
+  try {
+    let insertSql, updateSql;
 
- updateSql = "UPDATE `cs_user_profile` SET `display_name`=?,`bio`=?,`location`=?,`image`='" + imagedetails['profileimage'] + "' WHERE `userid`=?";
-		imagedelete['profileimage']=true;
-}
-
-   
-
-  }
-  else {
-    insertSql = "INSERT INTO `cs_user_profile`(`userid`,`display_name`,`bio`,`location`) VALUES(?,?,?,?)";
-
-
-    updateSql = "UPDATE `cs_user_profile` SET `display_name`=?,`bio`=?,`location`=? WHERE `userid`=?";
-
-
-  }
-
-  if (rows.length > 0) {
-
-    const [rows1] = await Connection.query(updateSql, [displayname, bio, location, userid]);
-		 backgroundprocess(rows,imagedelete); 
+    const { username, displayname, bio, location } = req.body;
 
 
 
-  }
-  else {
-
-    const [rows1] = await Connection.query(insertSql, [userid, displayname, bio, location]);
 
 
-  }
-  
-  
+
+    if (!displayname || displayname.trim() == '') {
+
+      return res.status(422).json({ status: false, message: "Display name is required" })
+    }
 
 
-   res.status(200).json({ status: true, message: "Profile Updated Successfully" });
-   
-   } catch (err) {
+    const userid = req.session.authorization['user']['sub'];
+
+    const [rows] = await Connection.query("SELECT `id`,`image`,`bgimage` FROM `cs_user_profile` WHERE `userid`=? ORDER BY `id` LIMIT 1", [userid]);
+
+    let imagedetails = {}
+    let imagedelete = {}
+
+
+    //return res.sendStatus(200);
+
+    if (Object.keys(req.files).length > 0) {
+
+      const bgimaged = req.files['bgimage']?.[0] ?? null;
+      const profileimaged = req.files['profileimage']?.[0] ?? null;
+
+      const checkbgimaged = bgimaged?.mimetype.split('/')[0] ?? null;
+      const checkprofileimaged = profileimaged?.mimetype.split('/')[0] ?? null;;
+
+
+
+
+      if (checkprofileimaged === 'video' || checkprofileimaged === 'audio' || checkbgimaged === 'video' || checkbgimaged === 'audio') {
+
+
+
+        return res.status(403).json({ status: false, message: 'Audio and video files are not supported.' });
+
+
+      }
+
+
+
+      const profileimageExt = (profileimaged) ? path.parse(profileimaged.originalname).ext ?? null : '';
+
+
+      const bgimageExt = (bgimaged) ? path.parse(bgimaged.originalname).ext ?? null : '';
+
+      /* console.log(profileimageExt);
+        console.log(bgimageExt);
+       return res.sendStatus(200);*/
+
+      if (profileimageExt.toLowerCase() === '.gif' || profileimageExt.toLowerCase() === '.avif' || profileimageExt.toLowerCase() === '.webp' || bgimageExt.toLowerCase() === '.gif' || bgimageExt.toLowerCase() === '.avif' || bgimageExt.toLowerCase() === '.webp') {
+
+
+        return res.status(403).json({ status: false, message: 'Unsupported image format. Please upload an image in a supported format. AVIF, GIF, and WebP files are not allowed.' });;
+      }
+
+
+
+
+
+
+      const promises = Object.values(req.files).map(async (file) => {
+
+
+
+        const filename = crypto.randomBytes(16).toString('hex') + '.' + 'webp';
+
+        const profileImage = "/uploads/" + filename;
+
+        //console.log(profileImage);
+
+        const destination = path.join(__dirname, '../', 'public', 'uploads', filename);
+
+        const whichImage = file[0].fieldname;
+
+        await sharp(file[0].buffer)
+          .rotate()
+          .resize({
+            height: (whichImage == 'bgimage') ? 1000 : 1280,
+            width: (whichImage == 'bgimage') ? 1000 : 960,
+            fit: 'inside',
+            withoutEnlargement: true,
+            kernel: sharp.kernel.lanczos3
+
+          })
+          .webp({
+            quality: (whichImage == 'bgimage') ? 98 : 90,
+            alphaQuality: 100,
+            effort: 6
+
+
+          })
+          .toFile(destination)
+
+
+        imagedetails[file[0].fieldname] = profileImage;
+
+
+
+
+      })
+
+
+      await Promise.all(promises);
+
+      //return res.sendStatus(200);
+      imagedelete['profileimage'] = false;
+      imagedelete['bgimage'] = false;
+      if (imagedetails.hasOwnProperty('profileimage') && imagedetails.hasOwnProperty('bgimage')) {
+
+
+        insertSql = "INSERT INTO `cs_user_profile`(`userid`,`display_name`,`bio`,`location`,`image`,`bgimage`) VALUES(?,?,?,?,'" + imagedetails['profileimage'] + "','" + imagedetails['bgimage'] + "')";
+
+
+        updateSql = "UPDATE `cs_user_profile` SET `display_name`=?,`bio`=?,`location`=?,`image`='" + imagedetails['profileimage'] + "',`bgimage`='" + imagedetails['bgimage'] + "' WHERE `userid`=?";
+        imagedelete['profileimage'] = true;
+        imagedelete['bgimage'] = true;
+
+
+
+
+
+
+      }
+      else if (imagedetails.hasOwnProperty('bgimage')) {
+        insertSql = "INSERT INTO `cs_user_profile`(`userid`,`display_name`,`bio`,`location`,`bgimage`) VALUES(?,?,?,?,'" + imagedetails['bgimage'] + "')";
+
+        updateSql = "UPDATE `cs_user_profile` SET `display_name`=?,`bio`=?,`location`=?,`bgimage`='" + imagedetails['bgimage'] + "' WHERE `userid`=?";
+
+        imagedelete['bgimage'] = true;
+
+      }
+      else {
+        insertSql = "INSERT INTO `cs_user_profile`(`userid`,`display_name`,`bio`,`location`,`image`) VALUES(?,?,?,?,'" + imagedetails['profileimage'] + "')";
+
+        updateSql = "UPDATE `cs_user_profile` SET `display_name`=?,`bio`=?,`location`=?,`image`='" + imagedetails['profileimage'] + "' WHERE `userid`=?";
+        imagedelete['profileimage'] = true;
+      }
+
+
+
+    }
+    else {
+      insertSql = "INSERT INTO `cs_user_profile`(`userid`,`display_name`,`bio`,`location`) VALUES(?,?,?,?)";
+
+
+      updateSql = "UPDATE `cs_user_profile` SET `display_name`=?,`bio`=?,`location`=? WHERE `userid`=?";
+
+
+    }
+
+    if (rows.length > 0) {
+
+      const [rows1] = await Connection.query(updateSql, [displayname, bio, location, userid]);
+      backgroundprocess(rows, imagedelete);
+
+
+
+    }
+    else {
+
+      const [rows1] = await Connection.query(insertSql, [userid, displayname, bio, location]);
+
+
+    }
+
+
+
+
+    res.status(200).json({ status: true, message: "Profile Updated Successfully" });
+
+  } catch (err) {
 
     console.error(err);
 
     return res.status(500).json({
-        status: false,
-        message: "Unable to update profile."
+      status: false,
+      message: "Unable to update profile."
     });
 
-}
+  }
 
 
 })
